@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/lwsbrdx/wordlr/compare/v0.4.0...v0.4.1) (2026-06-29)
+
+
+### Bug Fixes
+
+* add instruction to exit stats popup ([55e7e25](https://github.com/lwsbrdx/wordlr/commit/55e7e2590a9c9a8897750ef8041d23f28a0e9532))
+* add instruction to exit stats popup ([244e905](https://github.com/lwsbrdx/wordlr/commit/244e905ce616df138c1f75b47e5bd207d0a047ee))
+
 ## [0.4.0](https://github.com/lwsbrdx/wordlr/compare/v0.3.1...v0.4.0) (2026-06-08)
 
 
