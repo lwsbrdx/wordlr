@@ -1,10 +1,12 @@
 use chrono::NaiveDate;
 use ratatui::{
     layout::{Constraint, Layout},
-    style::{Style, Stylize},
+    style::{Color, Style, Stylize},
     text::Line,
     widgets::{Block, BorderType, Gauge, Padding, Paragraph, Widget},
 };
+
+use crate::keybindings;
 
 use crate::game::{
     endings::Endings,
@@ -25,7 +27,7 @@ impl Widget for &Popup<'_> {
         let current_ending = current_game.and_then(|g| g.ending);
 
         let outer_block = Block::bordered()
-            .padding(Padding::new(2, 2, 1, 1))
+            .padding(Padding::new(2, 2, 1, 0))
             .border_type(BorderType::Rounded)
             .border_style(match current_ending {
                 Some(Endings::Victory) => Style::new().light_green(),
@@ -33,14 +35,22 @@ impl Widget for &Popup<'_> {
                 _ => Style::new().white(),
             });
         let inner_block = outer_block.inner(area);
-        let [title, top, mid, bottom] = Layout::vertical([
+        let [title, top, mid, bottom, last_line] = Layout::vertical([
             Constraint::Length(3),
             Constraint::Length(8),
             Constraint::Length(18),
-            Constraint::Length(4),
+            Constraint::Length(5),
+            Constraint::Length(1)
         ])
         .flex(ratatui::layout::Flex::SpaceBetween)
         .areas(inner_block);
+
+        let exit_instructions = Paragraph::new(
+            Line::from(format!("Appuyer sur ({}) pour fermer", keybindings::STATS))
+            .style(Style::new().fg(Color::DarkGray))
+            .right_aligned()
+        );
+        exit_instructions.render(last_line, buf);
 
         outer_block.render(area, buf);
 
@@ -124,8 +134,11 @@ impl<'a> Popup<'a> {
     ) {
         const NUM_BARS: usize = 7;
 
-        let [title_layout, performances_layout] =
-            Layout::vertical([Constraint::Length(2), Constraint::Length((NUM_BARS * 2) as u16)]).areas(mid_area);
+        let [title_layout, performances_layout] = Layout::vertical([
+            Constraint::Length(2),
+            Constraint::Length((NUM_BARS * 2) as u16),
+        ])
+        .areas(mid_area);
 
         Line::from("Performances")
             .left_aligned()
@@ -140,49 +153,50 @@ impl<'a> Popup<'a> {
         let losses_count = self.games_stats.get_losses().len();
 
         rows.iter().enumerate().for_each(|(i, row)| {
-                let current_line = i + 1;
-                let victories_for_attempts = self
-                    .games_stats
-                    .get_victories_by_attempts_count(current_line)
-                    .len();
-                let max_lines = NUM_BARS;
-                let [rect, _] = Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(*row);
+            let current_line = i + 1;
+            let victories_for_attempts = self
+                .games_stats
+                .get_victories_by_attempts_count(current_line)
+                .len();
+            let max_lines = NUM_BARS;
+            let [rect, _] =
+                Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(*row);
 
-                let (prefix, percentage, suffix) = self.get_stats_for_attempts(
-                    current_line,
-                    max_lines,
-                    losses_count,
-                    victories_for_attempts,
-                    all_games_count as f32,
-                );
+            let (prefix, percentage, suffix) = self.get_stats_for_attempts(
+                current_line,
+                max_lines,
+                losses_count,
+                victories_for_attempts,
+                all_games_count as f32,
+            );
 
-                let prefix_paragraph = Paragraph::new(prefix).centered();
+            let prefix_paragraph = Paragraph::new(prefix).centered();
 
-                let color = match current_ending {
-                    Some(Endings::Victory) if current_line == current_game_attempts => {
-                        Style::new().light_green()
-                    }
-                    Some(Endings::Loss) if current_line == max_lines => Style::new().red(),
-                    _ => Style::new().dark_gray(),
-                };
+            let color = match current_ending {
+                Some(Endings::Victory) if current_line == current_game_attempts => {
+                    Style::new().light_green()
+                }
+                Some(Endings::Loss) if current_line == max_lines => Style::new().red(),
+                _ => Style::new().dark_gray(),
+            };
 
-                let gauge = Gauge::default()
-                    .gauge_style(color)
-                    .percent(percentage as u16)
-                    .label("");
+            let gauge = Gauge::default()
+                .gauge_style(color)
+                .percent(percentage as u16)
+                .label("");
 
-                let suffix_paragraph = Paragraph::new(suffix).style(color).centered();
+            let suffix_paragraph = Paragraph::new(suffix).style(color).centered();
 
-                let [attempts_number, stat_gauge, gauge_label] = Layout::horizontal([
-                    Constraint::Length(3),
-                    Constraint::Length(40),
-                    Constraint::Length(5),
-                ])
-                .areas(rect);
+            let [attempts_number, stat_gauge, gauge_label] = Layout::horizontal([
+                Constraint::Length(3),
+                Constraint::Length(40),
+                Constraint::Length(5),
+            ])
+            .areas(rect);
 
-                prefix_paragraph.render(attempts_number, buf);
-                gauge.render(stat_gauge, buf);
-                suffix_paragraph.render(gauge_label, buf);
+            prefix_paragraph.render(attempts_number, buf);
+            gauge.render(stat_gauge, buf);
+            suffix_paragraph.render(gauge_label, buf);
         });
     }
 
@@ -200,21 +214,17 @@ impl<'a> Popup<'a> {
         let empty_line = Line::from("");
         let buy_me_a_coffe_line = Line::from("☕ https://buymeacoffee.com/lwsbrdx").yellow();
 
-        let lines = if current_ending.is_some() {
-            vec![
-                Line::from("Le mot était"),
-                Line::from(secret_word).bold(),
-                empty_line,
-                buy_me_a_coffe_line,
-            ]
+        let mut lines = if current_ending.is_some() {
+            vec![Line::from("Le mot était"), Line::from(secret_word).bold()]
         } else {
             vec![
                 Line::from("Oh! Mais tu n'as pas fini!"),
                 Line::from("*****").bold(),
-                empty_line,
-                buy_me_a_coffe_line,
             ]
         };
+
+        let mut to_add = vec![empty_line, buy_me_a_coffe_line];
+        lines.append(&mut to_add);
 
         Paragraph::new(lines).centered().render(bottom, buf);
     }
